@@ -33,11 +33,26 @@ def default_if():
     return m[1] if m else next((p.name for p in sorted(Path("/sys/class/net").iterdir()) if p.name != "lo"), "lo")
 
 
-# Paths come from /etc/default/ps5-llama (template: system/ps5-llama.env); the fallbacks keep today's
-# layout when it's absent.
-BIN_DIR = os.environ.get("BIN_DIR", "/root/bin")
-LOG_DIR = os.environ.get("LOG_DIR", "/root/logs")
-MODELS_DIR = os.environ.get("MODELS_DIR", "/root/models")
+# Paths come from /etc/default/ps5-llama (template: system/ps5-llama.env), falling back to the
+# environment and then to the old /root layout. Reading the file directly (rather than relying on the
+# unit to pass the variables) keeps the right paths however the dashboard is started.
+def _paths():
+    vals = {}
+    try:
+        with open("/etc/default/ps5-llama") as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    k, v = line.split("=", 1)
+                    vals[k.strip()] = v.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return vals
+
+_P = _paths()
+BIN_DIR = _P.get("BIN_DIR") or os.environ.get("BIN_DIR", "/root/bin")
+LOG_DIR = _P.get("LOG_DIR") or os.environ.get("LOG_DIR", "/root/logs")
+MODELS_DIR = _P.get("MODELS_DIR") or os.environ.get("MODELS_DIR", "/root/models")
 
 NODE = socket.gethostname()
 LINK_IF = default_if()  # the network chart
@@ -602,19 +617,22 @@ def action_key():
 
 
 def run_action(action, value):
-    """The commands behind the buttons; each is also a command you can type."""
+    """The commands behind the buttons; each is also a command you can type.
+
+    The dashboard runs as the unprivileged ps5llama user, so the fan and mode buttons go through
+    sudo -n; /etc/sudoers.d/ps5llama allows exactly these scripts without a password."""
     if action == "fan":
         if value in ("auto", "max"):
-            cmd = [f"{BIN_DIR}/ps5-fan", value]
+            cmd = ["sudo", "-n", f"{BIN_DIR}/ps5-fan", value]
         elif str(value).isdigit() and 40 <= int(value) <= 95:  # ps5-fan checks the kernel's own range
-            cmd = [f"{BIN_DIR}/ps5-fan", "target", str(value)]
+            cmd = ["sudo", "-n", f"{BIN_DIR}/ps5-fan", "target", str(value)]
         else:
             return 400, "fan: auto, max, or a target of 40-95 °C"
         _fan["at"] = 0.0
     elif action == "mode":
         if value not in ("on", "off"):
             return 400, "mode: on or off"
-        cmd = [f"{BIN_DIR}/llm-mode", value]
+        cmd = ["sudo", "-n", f"{BIN_DIR}/llm-mode", value]
     else:
         return 400, f"unknown action {action!r}"
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=60)

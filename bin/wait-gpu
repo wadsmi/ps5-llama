@@ -2,8 +2,13 @@
 # ExecStartPre of llama-server.service: wait until llama.cpp sees a Vulkan GPU. At boot amdgpu can still
 # be initialising when multi-user.target starts the unit, and llama-server then runs on the CPU instead of
 # failing, so Restart= never tries again. Gives up after WAIT_GPU seconds (default 120): the unit fails
-# and systemd restarts it. Runs in the unit's WorkingDirectory, the llama.cpp tree with build/bin.
-BIN=${LLAMA_BIN:-$PWD/build/bin}
+# and systemd restarts it. The llama.cpp tree comes from $BUILD_DIR (or $LLAMA_BIN), not the working
+# directory, so this is correct however the unit is configured.
+# Paths come from /etc/default/ps5-llama (template: system/ps5-llama.env); the fallback below keeps
+# today's layout when it's absent.
+[ -r /etc/default/ps5-llama ] && . /etc/default/ps5-llama
+: "${BUILD_DIR:=/root/llm/master}"
+BIN=${LLAMA_BIN:-$BUILD_DIR/build/bin}
 LD_LIBRARY_PATH=$BIN
 export LD_LIBRARY_PATH
 if [ ! -x "$BIN/llama-server" ]; then

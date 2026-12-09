@@ -4,17 +4,25 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
+# Run as the unprivileged service user; the dashboard's buttons go through sudo (see sudoers.d).
+User=ps5llama
+Group=ps5llama
+# binding :80 as an unprivileged user
+AmbientCapabilities=CAP_NET_BIND_SERVICE
 # LLM_DASH_KEY=<key for the buttons>; without it the buttons are off
 EnvironmentFile=-/etc/default/llm-dash
-ExecStart=/usr/bin/python3 /root/bin/llm-dash.py
+# llm-dash.py reads /etc/default/ps5-llama (system/ps5-llama.env) for BIN_DIR, LOG_DIR and
+# MODELS_DIR; the script path below is the FHS default and must match that file. systemd does not
+# expand variables here, so to move the stack, change it here too.
+ExecStart=/usr/bin/python3 /opt/ps5-llama/bin/llm-dash.py
 Restart=always
 RestartSec=10
 # small and expendable: under memory pressure it goes before llama-server
 MemoryMax=96M
 OOMScoreAdjust=800
 Nice=10
-StandardOutput=append:/root/logs/llm-dash.log
-StandardError=append:/root/logs/llm-dash.log
+StandardOutput=append:/var/log/ps5-llama/llm-dash.log
+StandardError=append:/var/log/ps5-llama/llm-dash.log
 
 [Install]
 WantedBy=multi-user.target

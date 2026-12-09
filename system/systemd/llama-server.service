@@ -1,18 +1,24 @@
 [Unit]
 Description=llama-server (Qwen4-35B-A3B, 262K context)
 # models on another drive: name its mount point here instead
-RequiresMountsFor=/root/models
+RequiresMountsFor=/var/lib/ps5-llama/models
 
 [Service]
+# Run as the unprivileged service user; setup-service-user.sh creates it and the sudoers fragment.
+User=ps5llama
+Group=ps5llama
+# The paths below are the FHS defaults and must match /etc/default/ps5-llama (system/ps5-llama.env),
+# which run-llama.sh and wait-gpu read for the model, build and log locations. systemd does not
+# expand variables in these directives, so they are literal; to move the stack, change them here too.
 # amdgpu may still be loading at boot; without a GPU llama.cpp would run on the CPU instead of failing
-ExecStartPre=/root/bin/wait-gpu
+ExecStartPre=/opt/ps5-llama/bin/wait-gpu
 TimeoutStartSec=300
-ExecStart=/root/bin/run-llama.sh
-WorkingDirectory=/root/llm/master
+ExecStart=/opt/ps5-llama/bin/run-llama.sh
+WorkingDirectory=/var/lib/ps5-llama/build
 Restart=on-failure
 RestartSec=15
-StandardOutput=append:/root/logs/llama-server.log
-StandardError=append:/root/logs/llama-server.log
+StandardOutput=append:/var/log/ps5-llama/llama-server.log
+StandardError=append:/var/log/ps5-llama/llama-server.log
 
 [Install]
 WantedBy=multi-user.target
