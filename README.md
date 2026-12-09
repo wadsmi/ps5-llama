@@ -405,6 +405,12 @@ holds every path, so moving the stack is one edit. Step 1 sets all of that up.
    sudoers fragment the dashboard's buttons go through (fan, llama.cpp on/off, kernel updates);
    it is idempotent, so re-run it after changing paths. The repo's `bin/` *is* the scripts'
    home (`/opt/ps5-llama/bin`), so nothing needs copying.
+
+   > [!NOTE]
+   > **Coming from an older install?** If a previous setup lived under `/root`, run
+   > `/opt/ps5-llama/system/migrate-root.sh` now, before step 3: it moves the models, build
+   > tree, logs and kernel debs into the new locations and leaves symlinks at the old paths,
+   > so existing commands keep working. It never overwrites anything and is safe to re-run.
 2. **Build llama.cpp** with the patches (Vulkan):
 
    ```bash
@@ -572,6 +578,7 @@ patches/
 system/                       Part 0: tuning for the console; services and their paths
   ps5-llama.env                 template for /etc/default/ps5-llama: every path in one place
   setup-service-user.sh         creates the ps5llama user, dirs, env file and sudoers fragment
+  migrate-root.sh               moves an old /root install to the new layout, keeps symlinks
   sysctl.d/90-llm-memory.conf   vm.min_free_kbytes
   sysctl.d/91-llm-net.conf      BBR + fq, no slow start after idle
   sysctl.d/92-llm-arp.conf      ARP flux fix (ethernet + Wi-Fi in one subnet)
