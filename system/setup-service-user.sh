@@ -53,5 +53,12 @@ EOF
   echo "installed /etc/sudoers.d/ps5llama"
 fi
 
+# the scripts on PATH for every login, so llm-mode, ps5-fan and ps5-kernel can be typed bare
+if [ ! -f /etc/profile.d/ps5-llama.sh ]; then
+  echo "export PATH=\$PATH:$REPO_DIR/bin" > /etc/profile.d/ps5-llama.sh
+  chmod 644 /etc/profile.d/ps5-llama.sh
+  echo "installed /etc/profile.d/ps5-llama.sh"
+fi
+
 echo "done. Now: clone the repo to $REPO_DIR, install the units, then"
 echo "  systemctl enable --now llama-server llm-dash"

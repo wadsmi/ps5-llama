@@ -237,8 +237,8 @@ add-apt-repository ppa:kisak/kisak-mesa && apt update && apt -y upgrade
 
 # fan control and boost clocks (CPU 3.5 GHz, GPU 2.23 GHz): always run the fan with boost
 apt install -y zlib1g-dev git
-git clone https://github.com/ps5-linux/ps5-linux-tools /root/ps5-linux-tools
-cd /root/ps5-linux-tools && make && ./install.sh   # installs and enables ps5fan + ps5boost
+git clone https://github.com/ps5-linux/ps5-linux-tools /opt/ps5-linux-tools
+cd /opt/ps5-linux-tools && make && ./install.sh   # installs and enables ps5fan + ps5boost
 ```
 
 Set up SSH (`apt install openssh-server`) and work from your PC from here on.
@@ -295,7 +295,8 @@ cp system/sysctl.d/*.conf /etc/sysctl.d/          # min_free_kbytes, BBR, ARP (s
 cp system/modules-load.d/bbr.conf /etc/modules-load.d/
 cp system/zram-generator.conf /etc/systemd/       # compressed swap, half of RAM, zstd
 cp system/udev/90-ps5-gpufreq.rules /etc/udev/rules.d/   # GPU at its top clock (kernel 7.3), see step 5
-mkdir -p /root/bin && cp bin/ps5-fan bin/ps5-kernel /root/bin/   # see Temperatures and step 4
+# ps5-fan and ps5-kernel (Temperatures, step 4) ship in this repo and are put in place in Setup;
+# the tuning above doesn't need them.
 mkdir -p /etc/systemd/system/ps5-stage-firmware.service.d   # boot ordering fix, see below
 cp system/systemd/ps5-stage-firmware.service.d/ordering.conf /etc/systemd/system/ps5-stage-firmware.service.d/
 mkdir -p /etc/systemd/system/ps5fan.service.d   # ps5_control --fan only on kernel 7.1, see Temperatures
@@ -312,7 +313,7 @@ udevadm trigger -s devfreq -c add   # applies the GPU governor now; no-op on ker
   throughput, which shows when copying model files to the console.
 - **`92-llm-arp.conf`**: only needed if a console has ethernet *and* Wi-Fi in the same subnet.
   See [ARP flux](#two-nics-in-one-subnet-arp-flux).
-- **`oom.conf`** is a systemd drop-in for the llama-server unit ([Setup](#setup), step 3). Pinned GPU memory can't be
+- **`oom.conf`** is a systemd drop-in for the llama-server unit ([Setup](#setup), step 4). Pinned GPU memory can't be
   swapped, so running out makes the kernel thrash for minutes instead of killing anything. This
   has systemd-oomd kill the model server first instead.
 - **`ps5-stage-firmware.service.d/ordering.conf`** makes the files above apply at boot. Without
@@ -388,44 +389,56 @@ What 7.3.3 changed, tested on 2026-11-15 with an earlier Qwen3.8-27B setup:
 
 ## Setup
 
-After Part 0, everything lives under `/root`.
+Nothing lives under `/root`: the repo and its scripts under `/opt/ps5-llama`, models and the
+llama.cpp build under `/var/lib/ps5-llama`, logs under `/var/log/ps5-llama`. The services run as
+the unprivileged `ps5llama` user, and `/etc/default/ps5-llama` (template: `system/ps5-llama.env`)
+holds every path, so moving the stack is one edit. Step 1 sets all of that up.
 
-1. **Build llama.cpp** with the patches (Vulkan):
+1. **Clone the repo and set up the service user:**
 
    ```bash
-   git clone https://github.com/fragtion/ps5-llama /root/ps5-llama && cd /root/ps5-llama
-   mkdir -p /root/bin && cp bin/* /root/bin/
-   /root/bin/build-llama.sh
-   cd /root/llm/master && LD_LIBRARY_PATH=build/bin build/bin/test-backend-ops -b Vulkan0 -o FLASH_ATTN_EXT
+   git clone https://github.com/fragtion/ps5-llama /opt/ps5-llama
+   /opt/ps5-llama/system/setup-service-user.sh
+   ```
+
+   The script creates the `ps5llama` user, its directories, `/etc/default/ps5-llama` and the
+   sudoers fragment the dashboard's buttons go through (fan, llama.cpp on/off, kernel updates);
+   it is idempotent, so re-run it after changing paths. The repo's `bin/` *is* the scripts'
+   home (`/opt/ps5-llama/bin`), so nothing needs copying.
+2. **Build llama.cpp** with the patches (Vulkan):
+
+   ```bash
+   /opt/ps5-llama/bin/build-llama.sh
+   cd /var/lib/ps5-llama/build && LD_LIBRARY_PATH=build/bin build/bin/test-backend-ops -b Vulkan0 -o FLASH_ATTN_EXT
    # flash attention on this GPU, Inkling's bias included: ends with "2/2 backends passed"
    # the same with -o MUL_MAT_ID and -o TOPK_MOE checks the MoE kernels from patch 02
    ```
-2. **Fetch a model** (checksummed). `MODEL` picks which; the run script must match it (step 3):
+3. **Fetch a model** (checksummed). `MODEL` picks which; the run script must match it (step 4):
 
    ```bash
-   /root/bin/fetch-models.sh                        # Qwen4-35B-A3B, 23.4 GB
-   MODEL=inkling /root/bin/fetch-models.sh          # Inkling-2-Mini + vision projector, 9.1 GB
-   MODEL=inkling-iq3s /root/bin/fetch-models.sh     # Inkling-2-Mini GSQ-RCO IQ3_S, 11.4 GB
+   /opt/ps5-llama/bin/fetch-models.sh                        # Qwen4-35B-A3B, 23.4 GB
+   MODEL=inkling /opt/ps5-llama/bin/fetch-models.sh          # Inkling-2-Mini + vision projector, 9.1 GB
+   MODEL=inkling-iq3s /opt/ps5-llama/bin/fetch-models.sh     # Inkling-2-Mini GSQ-RCO IQ3_S, 11.4 GB
    ```
 
    Keep Qwen4 on the console's own drive: it reads from its second file while it generates.
-   Inkling can live on a second drive: run `MODELS=/mnt/ssd/models /root/bin/fetch-models.sh`,
-   then symlink the files into `/root/models`. An NTFS SSD mounts with the kernel's `ntfs3` driver:
+   Inkling can live on a second drive: run `MODELS=/mnt/ssd/models /opt/ps5-llama/bin/fetch-models.sh`,
+   then symlink the files into `/var/lib/ps5-llama/models`. An NTFS SSD mounts with the kernel's `ntfs3` driver:
    `UUID=<uuid> /mnt/ssd ntfs3 noatime,uid=0,gid=0,nofail,x-systemd.device-timeout=10s 0 0`.
    `ntfs3` refuses a drive Windows didn't shut down cleanly; with the models on it the server then
    can't start, so run `chkdsk /f` on it from Windows if the mount fails.
-3. **Pick the run script, install the service and start it.** `/root/bin/run-llama.sh` is Qwen4.
-   For Inkling, copy its script over it first:
+4. **Pick the run script, install the service and start it.** `/opt/ps5-llama/bin/run-llama.sh`
+   is Qwen4. For Inkling, copy its script over it first:
 
    ```bash
-   cp /root/bin/run-llama-inkling.sh /root/bin/run-llama.sh        # or run-llama-inkling-iq3s.sh
+   cp /opt/ps5-llama/bin/run-llama-inkling.sh /opt/ps5-llama/bin/run-llama.sh   # or run-llama-inkling-iq3s.sh
    ```
 
    The service starts at boot from then on, and loading takes one to two minutes.
 
    ```bash
-   cp system/systemd/llama-server.service /etc/systemd/system/
-   mkdir -p /etc/systemd/system/llama-server.service.d && cp system/systemd/oom.conf /etc/systemd/system/llama-server.service.d/
+   cp /opt/ps5-llama/system/systemd/llama-server.service /etc/systemd/system/
+   mkdir -p /etc/systemd/system/llama-server.service.d && cp /opt/ps5-llama/system/systemd/oom.conf /etc/systemd/system/llama-server.service.d/
    systemctl daemon-reload && systemctl enable --now llama-server
    ```
 
@@ -433,11 +446,11 @@ After Part 0, everything lives under `/root`.
    `inkling-2-mini`) as the model name and no API key: anyone on the LAN can use it. With Inkling,
    images go in as `image_url` parts, as with any OpenAI vision model. llama.cpp's web UI is at
    `http://<console>:1234`.
-4. **Install the dashboard.**
+5. **Install the dashboard.**
 
    ```bash
-   cp dash/llm-dash.py dash/llm-dash.html /root/bin/
-   cp dash/llm-dash.service /etc/systemd/system/
+   cp /opt/ps5-llama/dash/llm-dash.py /opt/ps5-llama/dash/llm-dash.html /opt/ps5-llama/bin/
+   cp /opt/ps5-llama/dash/llm-dash.service /etc/systemd/system/
    echo "LLM_DASH_KEY=$(openssl rand -hex 16)" > /etc/default/llm-dash && chmod 600 /etc/default/llm-dash
    systemctl daemon-reload && systemctl enable --now llm-dash      # http://<console>/
    ```
@@ -450,9 +463,12 @@ The run scripts hold the model flags, each explained there.
 
 ```bash
 llm-mode on|off|status                  # start / stop llama-server
-tail -f /root/logs/llama-server.log     # every request's prompt and generation speed
+tail -f /var/log/ps5-llama/llama-server.log   # every request's prompt and generation speed
 ps5-fan                                 # temperature and fan (see Temperatures)
 ```
+
+The scripts live in `/opt/ps5-llama/bin`; add it to your PATH once (`export PATH=$PATH:/opt/ps5-llama/bin`,
+or the setup script's `/etc/profile.d/ps5-llama.sh` if you installed it) to type them bare.
 
 - **Reasoning effort** is set per request with `"chat_template_kwargs": {"reasoning_effort": "low"}`.
   The levels differ by model:
@@ -460,10 +476,10 @@ ps5-fan                                 # temperature and fan (see Temperatures)
     other name makes the chat template fail with an HTTP 500.
   - **Inkling:** `none`, `minimal`, `low`, `medium`, `high` and `max`; without one the template
     thinks at `high`.
-- **Switching models:** fetch the other model ([Setup](#setup), step 2; delete the old files
-  first if the drive is 32 GB), copy its run script over `/root/bin/run-llama.sh`, then
+- **Switching models:** fetch the other model ([Setup](#setup), step 3; delete the old files
+  first if the drive is 32 GB), copy its run script over `/opt/ps5-llama/bin/run-llama.sh`, then
   `systemctl restart llama-server`. The service and the dashboard follow whatever that script runs.
-- **More headroom (Inkling):** change `-ub 512` to `-ub 256` in `/root/bin/run-llama.sh` for
+- **More headroom (Inkling):** change `-ub 512` to `-ub 256` in `/opt/ps5-llama/bin/run-llama.sh` for
   ~850 MB more free RAM. Prompts then read in somewhat slower. Then
   `systemctl restart llama-server`. Qwen4's script already uses `-ub 256`.
 - **Rebuilding** (new patches or a new llama.cpp commit): `llm-mode off`, `build-llama.sh`,
@@ -495,7 +511,7 @@ A 32 GB drive fits the debloated Ubuntu, the build and one model:
 - **Qwen4** (23.4 GB) leaves ~1.5 GB free. Nothing else fits beside it, and the build needs about
   1 GB, so run `apt clean` and `journalctl --vacuum-size=100M` before rebuilding.
 - **Inkling** (9.1 GB, or 11.4 GB for IQ3_S) leaves room to spare. A second drive for
-  `/root/models` (symlinked) works too; NTFS works (`ntfs3`, see [Setup](#setup), step 2).
+  `/var/lib/ps5-llama/models` (symlinked) works too; NTFS works (`ntfs3`, see [Setup](#setup), step 3).
 
 #### Out of memory
 Pinned GPU memory can't be swapped. `oom.conf` has systemd-oomd kill llama-server first under
@@ -553,7 +569,9 @@ bin/
 patches/
   01-vulkan-fa-dequant-kv-cap.patch         GGML_VK_FA_DEQUANT_KV_MAX_MB caps the FA K/V scratch
   02-vulkan-prs.patch                       upstream Vulkan PRs not merged yet (Qwen4's MoE speed)
-system/                       Part 0: tuning for the console, and the llama-server unit
+system/                       Part 0: tuning for the console; services and their paths
+  ps5-llama.env                 template for /etc/default/ps5-llama: every path in one place
+  setup-service-user.sh         creates the ps5llama user, dirs, env file and sudoers fragment
   sysctl.d/90-llm-memory.conf   vm.min_free_kbytes
   sysctl.d/91-llm-net.conf      BBR + fq, no slow start after idle
   sysctl.d/92-llm-arp.conf      ARP flux fix (ethernet + Wi-Fi in one subnet)
@@ -564,7 +582,7 @@ system/                       Part 0: tuning for the console, and the llama-serv
   systemd/oom.conf              drop-in for llama-server: systemd-oomd kills it first
   systemd/ps5-stage-firmware.service.d/ordering.conf   fixes a boot ordering cycle in the image
   systemd/ps5fan.service.d/kernel-7.1-only.conf        ps5_control --fan only on kernel 7.1
-dash/                         the web dashboard on :80 and :50080
+dash/                         the web dashboard on :80 and :50080, and its unit
 docs/screenshots/             the dashboard images in this README
 ```
 
