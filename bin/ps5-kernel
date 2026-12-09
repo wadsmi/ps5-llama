@@ -9,12 +9,16 @@
 #                         needed.
 # The jailbreak boots /boot/efi/bzImage and initrd.img; the deb's postinst copies the new kernel there.
 set -e
+# Paths come from /etc/default/ps5-llama (template: system/ps5-llama.env); the fallback below keeps
+# today's layout when it's absent.
+[ -r /etc/default/ps5-llama ] && . /etc/default/ps5-llama
+: "${DEBS_DIR:=/root/kernel-debs}"
 
 VER=7.3.3 TAG=kernel-7.3.3-768f934
 SHA=cafd1e4f375c2425b37dfea4c7e98debc50c2ec363dbc2d428f53bebdff944b6
 
 EFI=/boot/efi
-DEBS=/root/kernel-debs
+DEBS=${DEBS:-$DEBS_DIR}
 MARK=/var/lib/ps5-kernel/installed   # the release tag ps5-kernel last installed: builds of one version share it
 
 die() { echo "ps5-kernel: $*" >&2; exit 1; }

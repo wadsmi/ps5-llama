@@ -1,5 +1,5 @@
 #!/bin/sh
-# Download a model into /root/models, checked against Hugging Face's SHA-256. MODEL picks which:
+# Download a model into $MODELS_DIR, checked against Hugging Face's SHA-256. MODEL picks which:
 #   qwen4 (default)   Qwen4-35B-A3B UD-IQ2_XXS (unsloth), text only, 23.4 GB in two files:
 #                       ...-00001-of-00002.gguf   11.9 GB  the layers
 #                       ...-00002-of-00002.gguf   11.5 GB  the per-layer embedding table, read from disk
@@ -7,11 +7,15 @@
 #   inkling           Inkling-2-Mini UD-IQ2_XXS (unsloth, 8.5 GB) + its F16 vision projector (0.6 GB)
 #   inkling-iq3s      Inkling-2-Mini GSQ-RCO IQ3_S (ISTA-DASLab, 11.4 GB), text only: the better Inkling
 #                     quant, 128K context without vision, 64K with it (add MODEL=inkling for the projector)
-# MODELS=/mnt/ext/models fetch-models.sh puts them on another drive; then symlink them into /root/models,
-# because the run scripts name them there.
+# MODELS=/mnt/ext/models fetch-models.sh puts them on another drive; then symlink them into
+# $MODELS_DIR, because the run scripts name them there.
+# Paths come from /etc/default/ps5-llama (template: system/ps5-llama.env); the fallback below keeps
+# today's layout when it's absent.
 set -e
+[ -r /etc/default/ps5-llama ] && . /etc/default/ps5-llama
+: "${MODELS_DIR:=/root/models}"
 MODEL=${MODEL:-qwen4}
-D=${MODELS:-/root/models}
+D=${MODELS:-$MODELS_DIR}
 mkdir -p "$D" && cd "$D"
 get() {  # url local-name sha256
   [ -e "$2" ] && return

@@ -33,6 +33,12 @@ def default_if():
     return m[1] if m else next((p.name for p in sorted(Path("/sys/class/net").iterdir()) if p.name != "lo"), "lo")
 
 
+# Paths come from /etc/default/ps5-llama (template: system/ps5-llama.env); the fallbacks keep today's
+# layout when it's absent.
+BIN_DIR = os.environ.get("BIN_DIR", "/root/bin")
+LOG_DIR = os.environ.get("LOG_DIR", "/root/logs")
+MODELS_DIR = os.environ.get("MODELS_DIR", "/root/models")
+
 NODE = socket.gethostname()
 LINK_IF = default_if()  # the network chart
 PORT = int(os.environ.get("PORT", "50080"))
@@ -294,8 +300,8 @@ class LlamaLog:
 
 
 # the unit's log; the run script holds the model and its flags
-LOGS = {"llama-server": LlamaLog("/root/logs/llama-server.log", "llama-server")}
-SCRIPTS = {"llama-server": "/root/bin/run-llama.sh"}
+LOGS = {"llama-server": LlamaLog(f"{LOG_DIR}/llama-server.log", "llama-server")}
+SCRIPTS = {"llama-server": f"{BIN_DIR}/run-llama.sh"}
 _live = {}  # slot id -> (monotonic time, tokens decoded, task, decode t/s since the read before)
 
 
@@ -560,8 +566,8 @@ def disks():
 
 
 def models():
-    """The GGUFs in /root/models and in the folders the run script loads its model and projector from."""
-    dirs = {Path("/root/models")}
+    """The GGUFs in $MODELS_DIR and in the folders the run script loads its model and projector from."""
+    dirs = {Path(MODELS_DIR)}
     for script in SCRIPTS.values():
         dirs |= {Path(m).parent for m in re.findall(r"(?:-m|--mmproj) (\S+\.gguf)", read(script))}
     files = sorted({f.resolve() for d in dirs if d.is_dir() for f in d.glob("*.gguf")}, key=lambda f: f.name)
@@ -599,16 +605,16 @@ def run_action(action, value):
     """The commands behind the buttons; each is also a command you can type."""
     if action == "fan":
         if value in ("auto", "max"):
-            cmd = ["/root/bin/ps5-fan", value]
+            cmd = [f"{BIN_DIR}/ps5-fan", value]
         elif str(value).isdigit() and 40 <= int(value) <= 95:  # ps5-fan checks the kernel's own range
-            cmd = ["/root/bin/ps5-fan", "target", str(value)]
+            cmd = [f"{BIN_DIR}/ps5-fan", "target", str(value)]
         else:
             return 400, "fan: auto, max, or a target of 40-95 °C"
         _fan["at"] = 0.0
     elif action == "mode":
         if value not in ("on", "off"):
             return 400, "mode: on or off"
-        cmd = ["/root/bin/llm-mode", value]
+        cmd = [f"{BIN_DIR}/llm-mode", value]
     else:
         return 400, f"unknown action {action!r}"
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=60)

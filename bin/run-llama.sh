@@ -21,8 +21,13 @@
 #  no API key                 anyone on the LAN can use it
 #  sampling                   Qwen's recommended temperature 1.0, top-p 0.95, top-k 20, min-p 0
 # Clients turn thinking off per request with "chat_template_kwargs": {"enable_thinking": false}.
-cd /root/llm/master
-LD_LIBRARY_PATH=/root/llm/master/build/bin
+# Paths come from /etc/default/ps5-llama (template: system/ps5-llama.env); the fallbacks below keep
+# today's layout when it's absent.
+[ -r /etc/default/ps5-llama ] && . /etc/default/ps5-llama
+: "${BUILD_DIR:=/root/llm/master}"
+: "${MODELS_DIR:=/root/models}"
+cd "$BUILD_DIR"
+LD_LIBRARY_PATH="$BUILD_DIR/build/bin"
 export LD_LIBRARY_PATH
 GGML_VK_ALLOW_SYSMEM_FALLBACK=1
 # Cap llama.cpp's f16 K/V scratch for flash attention (patches/01). Uncapped it grows with the context
@@ -30,7 +35,7 @@ GGML_VK_ALLOW_SYSMEM_FALLBACK=1
 GGML_VK_FA_DEQUANT_KV_MAX_MB=128
 export GGML_VK_ALLOW_SYSMEM_FALLBACK GGML_VK_FA_DEQUANT_KV_MAX_MB
 exec ./build/bin/llama-server \
-  -m /root/models/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf --alias qwen4 \
+  -m "$MODELS_DIR/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf" --alias qwen4 \
   -ngl 99 -fit off -lm mmap -lzm on \
   -np 1 -fa on -c 262144 -ctk q4_0 -ctv q4_0 -ub 256 --cache-ram 0 --ctx-checkpoints 1 \
   --jinja \
