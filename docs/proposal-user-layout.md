@@ -1,38 +1,45 @@
 # Proposal: replacing the `/root` layout with a best-practice layout
 
-Everything in this project currently lives under `/root` and runs as root. This document
-proposes where things should live instead, why, and what would need to change in the repo.
+> **Status: implemented.** The repo, scripts, units and dashboard now use `/opt/ps5-llama`,
+> `/var/lib/ps5-llama`, `/var/log/ps5-llama` and run the services as the `ps5llama` user
+> (`system/setup-service-user.sh` sets it all up; `system/migrate-root.sh` moves existing `/root`
+> installs, leaving symlinks at the old paths). Sections 2–4 remain as rationale; §1 records what
+> changed.
+
+This document proposed replacing a layout in which everything lived under `/root` and ran as
+root, with best-practice FHS locations, and why.
 
 ---
 
-## 1. Where the README instructs root today
+## 1. What changed (before → now)
 
-README sections that write to or operate as root:
+README sections that used to write to or operate as root:
 
-| Section | What it does as root |
-|---|---|
-| **Part 0, step 1 (First boot)** | `git clone … /root/ps5-linux-tools` |
-| **Part 0, step 3 (Memory and network tuning)** | `mkdir -p /root/bin && cp bin/ps5-fan bin/ps5-kernel /root/bin/` |
-| **Setup, intro line** | *"After Part 0, everything lives under `/root`."* |
-| **Setup, step 1** | `git clone … /root/ps5-llama`, `mkdir -p /root/bin`, build and run tests from `/root/llm/master` |
-| **Setup, step 2** | `MODELS=/mnt/ssd/models …`, symlink into `/root/models` |
-| **Setup, step 3–4** | copy scripts to `/root/bin/run-llama.sh`, `cp dash/… /root/bin/` |
-| **Day to day** | `tail -f /root/logs/llama-server.log`, editing `/root/bin/run-llama.sh`, `ps5-fan` |
-| **Troubleshooting, Disk space** | second drive for `/root/models` (symlinked) |
+| Section | Before | Now |
+|---|---|---|
+| **Part 0, step 1 (First boot)** | `git clone … /root/ps5-linux-tools` | `git clone … /opt/ps5-linux-tools` |
+| **Part 0, step 3 (Memory and network tuning)** | `mkdir -p /root/bin && cp bin/ps5-fan bin/ps5-kernel /root/bin/` | copies the tuning files from `system/` into `/etc/` — no `/root/bin` |
+| **Setup, intro line** | *"After Part 0, everything lives under `/root`."* | "Nothing lives under `/root`": repo in `/opt/ps5-llama`, data in `/var/lib/ps5-llama`, logs in `/var/log/ps5-llama` |
+| **Setup, step 1** | `git clone … /root/ps5-llama`, `mkdir -p /root/bin`, build and run tests from `/root/llm/master` | `git clone … /opt/ps5-llama` + `setup-service-user.sh` (user, dirs, env file, sudoers); build from `/var/lib/ps5-llama/build` |
+| **Setup, step 2** | `MODELS=/mnt/ssd/models …`, symlink into `/root/models` | `MODELS=/mnt/ssd/models …`, symlink into `/var/lib/ps5-llama/models` |
+| **Setup, step 3–4** | copy scripts to `/root/bin/run-llama.sh`, `cp dash/… /root/bin/` | run scripts are used in place from `/opt/ps5-llama/bin` (only the Inkling one is copied over `run-llama.sh`); dash files are copied to `/opt/ps5-llama/bin/` |
+| **Day to day** | `tail -f /root/logs/llama-server.log`, editing `/root/bin/run-llama.sh`, `ps5-fan` | `tail -f /var/log/ps5-llama/llama-server.log`, editing `/opt/ps5-llama/bin/run-llama.sh`, `ps5-fan` |
+| **Troubleshooting, Disk space** | second drive for `/root/models` (symlinked) | second drive for `/var/lib/ps5-llama/models` (symlinked) |
 
-But the problem isn't only the README. The code hardcodes `/root` too, so changing the docs
-alone breaks everything:
+But the problem wasn't only the README. The code hardcoded `/root` too, so changing the docs
+alone would have broken everything:
 
-| File | `/root` references |
-|---|---|
-| `bin/build-llama.sh` | build dir, logs, fallback patches path |
-| `bin/fetch-models.sh` | `D=${MODELS:-/root/models}` |
-| `bin/run-llama.sh`, `run-llama-inkling.sh`, `run-llama-inkling-iq3s.sh` | workdir, lib path, model paths |
-| `bin/ps5-kernel` | `DEBS=/root/kernel-debs` |
-| `bin/llm-mode`, `bin/ps5-fan` | (paths to run via systemd) |
-| `system/systemd/llama-server.service` | `ExecStartPre/ExecStart`, `WorkingDirectory`, `RequiresMountsFor=/root/models`, log paths |
-| `dash/llm-dash.service` | `/root/bin/llm-dash.py` |
-| `dash/llm-dash.py` | log, script, models and bin paths |
+| File | Before | Now |
+|---|---|---|
+| `bin/build-llama.sh` | build dir, logs, fallback patches path under `/root` | `/var/lib/ps5-llama/build`, `/var/log/ps5-llama`, `/opt/ps5-llama` |
+| `bin/fetch-models.sh` | `D=${MODELS:-/root/models}` | `D=${MODELS:-/var/lib/ps5-llama/models}` |
+| `bin/run-llama.sh`, `run-llama-inkling.sh`, `run-llama-inkling-iq3s.sh` | workdir, lib path, model paths under `/root` | `/var/lib/ps5-llama/{build,models}`, `/opt/ps5-llama/bin` |
+| `bin/ps5-kernel` | `DEBS=/root/kernel-debs` | `/var/lib/ps5-llama/kernel-debs` |
+| `bin/llm-mode`, `bin/ps5-fan` | (paths to run via systemd) | no hardcoded paths (`systemctl`, sysfs; state under `/run/ps5-fan`) |
+| `system/systemd/llama-server.service` | `ExecStartPre/ExecStart`, `WorkingDirectory`, `RequiresMountsFor=/root/models`, log paths | FHS paths, `User=ps5llama` |
+| `dash/llm-dash.service` | `/root/bin/llm-dash.py` | `/opt/ps5-llama/bin/llm-dash.py`, `User=ps5llama` |
+| `dash/llm-dash.py` | log, script, models and bin paths as literals | reads `/etc/default/ps5-llama`, falls back to the FHS paths |
+| `bin/wait-gpu` | build dir under `/root` | `/var/lib/ps5-llama/build` |
 
 ---
 
