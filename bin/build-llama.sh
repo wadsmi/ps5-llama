@@ -14,9 +14,9 @@
 # today's layout when it's absent.
 set -e
 [ -r /etc/default/ps5-llama ] && . /etc/default/ps5-llama
-: "${LOG_DIR:=/root/logs}"
-: "${BUILD_DIR:=/root/llm/master}"
-: "${PS5LLAMA_DIR:=/root/ps5-llama}"
+: "${LOG_DIR:=/var/log/ps5-llama}"
+: "${BUILD_DIR:=/var/lib/ps5-llama/build}"
+: "${PS5LLAMA_DIR:=/opt/ps5-llama}"
 REPO=${REPO:-https://github.com/ggml-org/llama.cpp}
 REF=${REF:-8387d233a5c1024f236c53ce6d9dea8087deb535}   # master, 2026-12-07
 DIR=${DIR:-$BUILD_DIR}

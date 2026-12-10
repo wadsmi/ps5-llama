@@ -33,9 +33,9 @@ def default_if():
     return m[1] if m else next((p.name for p in sorted(Path("/sys/class/net").iterdir()) if p.name != "lo"), "lo")
 
 
-# Paths come from /etc/default/ps5-llama (template: system/ps5-llama.env), falling back to the
-# environment and then to the old /root layout. Reading the file directly (rather than relying on the
-# unit to pass the variables) keeps the right paths however the dashboard is started.
+# Paths come from /etc/default/ps5-llama (system/ps5-llama.env), falling back to the
+# environment and then to the FHS defaults below. Reading the file directly (rather than relying on
+# the unit to pass the variables) keeps the right paths however the dashboard is started.
 def _paths():
     vals = {}
     try:
@@ -50,9 +50,9 @@ def _paths():
     return vals
 
 _P = _paths()
-BIN_DIR = _P.get("BIN_DIR") or os.environ.get("BIN_DIR", "/root/bin")
-LOG_DIR = _P.get("LOG_DIR") or os.environ.get("LOG_DIR", "/root/logs")
-MODELS_DIR = _P.get("MODELS_DIR") or os.environ.get("MODELS_DIR", "/root/models")
+BIN_DIR = _P.get("BIN_DIR") or os.environ.get("BIN_DIR", "/opt/ps5-llama/bin")
+LOG_DIR = _P.get("LOG_DIR") or os.environ.get("LOG_DIR", "/var/log/ps5-llama")
+MODELS_DIR = _P.get("MODELS_DIR") or os.environ.get("MODELS_DIR", "/var/lib/ps5-llama/models")
 
 NODE = socket.gethostname()
 LINK_IF = default_if()  # the network chart
@@ -185,7 +185,7 @@ PATTERNS = {
 }
 MODEL = re.compile(r"loading model '([^']+)'")
 LISTENING = re.compile(r"listening on http")
-# a fatal error, e.g. "/root/llm/.../llama-model.cpp:650: <message>" (no time prefix)
+# a fatal error, e.g. "/var/lib/ps5-llama/build/.../llama-model.cpp:650: <message>" (no time prefix)
 FATAL = re.compile(r"\.(?:cpp|c|h):\d+: (.+)$")
 
 

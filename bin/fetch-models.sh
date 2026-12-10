@@ -13,7 +13,7 @@
 # today's layout when it's absent.
 set -e
 [ -r /etc/default/ps5-llama ] && . /etc/default/ps5-llama
-: "${MODELS_DIR:=/root/models}"
+: "${MODELS_DIR:=/var/lib/ps5-llama/models}"
 MODEL=${MODEL:-qwen4}
 D=${MODELS:-$MODELS_DIR}
 mkdir -p "$D" && cd "$D"
