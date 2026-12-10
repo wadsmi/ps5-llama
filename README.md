@@ -288,15 +288,16 @@ Reboot (re-jailbreak) and check `free -m`: the desktop's memory is now free for 
 
 ### 3. Memory and network tuning
 
-The files are in [`system/`](system). Copy them on the console:
+The files are in [`system/`](system). Copy them on the console, from the repo's root:
 
 ```bash
+cd /opt/ps5-llama   # wherever you cloned the repo
 cp system/sysctl.d/*.conf /etc/sysctl.d/          # min_free_kbytes, BBR, ARP (see the comments)
 cp system/modules-load.d/bbr.conf /etc/modules-load.d/
 cp system/zram-generator.conf /etc/systemd/       # compressed swap, half of RAM, zstd
-cp system/udev/90-ps5-gpufreq.rules /etc/udev/rules.d/   # GPU at its top clock (kernel 7.3), see step 5
-# ps5-fan and ps5-kernel (Temperatures, step 4) ship in this repo and are put in place in Setup;
-# the tuning above doesn't need them.
+cp system/udev/90-ps5-gpufreq.rules /etc/udev/rules.d/   # GPU at its top clock (kernel 7.3), see kernel updates below
+# ps5-fan and ps5-kernel live in the repo's bin/; they're used from Temperatures and kernel updates,
+# and Setup only puts bin/ on PATH. The tuning above doesn't need them.
 mkdir -p /etc/systemd/system/ps5-stage-firmware.service.d   # boot ordering fix, see below
 cp system/systemd/ps5-stage-firmware.service.d/ordering.conf /etc/systemd/system/ps5-stage-firmware.service.d/
 mkdir -p /etc/systemd/system/ps5fan.service.d   # ps5_control --fan only on kernel 7.1, see Temperatures
@@ -326,7 +327,7 @@ udevadm trigger -s devfreq -c add   # applies the GPU governor now; no-op on ker
   early-boot unit. Upstream fixed it on 2026-11-08
   ([ps5-linux-image#49](https://github.com/ps5-linux/ps5-linux-image/pull/49)). Images built
   before then, such as `linux-ps5` 7.1.7, still need the drop-in. On a fixed image, and with
-  the `linux-ps5` 7.3.3 package (step 5), which ships the fixed unit, it changes nothing. To check, `systemd-analyze verify multi-user.target` should print no
+  the `linux-ps5` 7.3.3 package (step 4), which ships the fixed unit, it changes nothing. To check, `systemd-analyze verify multi-user.target` should print no
   "ordering cycle" lines. After a reboot, `journalctl -b | grep "ordering cycle"` should be
   empty and `systemctl is-active systemd-sysctl apparmor` should print `active` twice.
   `systemd-modules-load` may then show `failed`. That's because cups-filters'
@@ -411,11 +412,17 @@ holds every path, so moving the stack is one edit. Step 1 sets all of that up.
    > `/opt/ps5-llama/system/migrate-root.sh` now, before step 3: it moves the models, build
    > tree, logs and kernel debs into the new locations and leaves symlinks at the old paths,
    > so existing commands keep working. It never overwrites anything and is safe to re-run.
+
+   > [!NOTE]
+   > **Kernel.** Install kernel 7.3.3 with `ps5-kernel install` ([Part 0 step 4](#4-kernel-updates-without-reflashing))
+   > early: the GPU governor rule from Part 0 step 3, and the fan and GPU sensors under
+   > [Temperatures](#temperatures), target it. `ps5-kernel try` switches now; otherwise the next
+   > jailbreak boots it.
 2. **Build llama.cpp** with the patches (Vulkan):
 
    ```bash
    /opt/ps5-llama/bin/build-llama.sh
-   cd /var/lib/ps5-llama/build && LD_LIBRARY_PATH=build/bin build/bin/test-backend-ops -b Vulkan0 -o FLASH_ATTN_EXT
+   cd /var/lib/ps5-llama/build && LD_LIBRARY_PATH=bin bin/test-backend-ops -b Vulkan0 -o FLASH_ATTN_EXT
    # flash attention on this GPU, Inkling's bias included: ends with "2/2 backends passed"
    # the same with -o MUL_MAT_ID and -o TOPK_MOE checks the MoE kernels from patch 02
    ```
@@ -458,10 +465,11 @@ holds every path, so moving the stack is one edit. Step 1 sets all of that up.
    cp /opt/ps5-llama/dash/llm-dash.py /opt/ps5-llama/dash/llm-dash.html /opt/ps5-llama/bin/
    cp /opt/ps5-llama/dash/llm-dash.service /etc/systemd/system/
    echo "LLM_DASH_KEY=$(openssl rand -hex 16)" > /etc/default/llm-dash && chmod 600 /etc/default/llm-dash
-   systemctl daemon-reload && systemctl enable --now llm-dash      # http://<console>/
+   systemctl daemon-reload && systemctl enable --now llm-dash      # http://<console>/ and :50080
    ```
 
-   Its buttons (fan, llama.cpp on/off) ask once for that key.
+   Its buttons (fan, llama.cpp on/off) ask once for that key. It listens on both `:80` and
+   `:50080` (the script's `PORT` default).
 
 The run scripts hold the model flags, each explained there.
 
@@ -576,7 +584,7 @@ patches/
   01-vulkan-fa-dequant-kv-cap.patch         GGML_VK_FA_DEQUANT_KV_MAX_MB caps the FA K/V scratch
   02-vulkan-prs.patch                       upstream Vulkan PRs not merged yet (Qwen4's MoE speed)
 system/                       Part 0: tuning for the console; services and their paths
-  ps5-llama.env                 template for /etc/default/ps5-llama: every path in one place
+  ps5-llama.env                 the paths in /etc/default/ps5-llama (what setup-service-user.sh writes)
   setup-service-user.sh         creates the ps5llama user, dirs, env file and sudoers fragment
   migrate-root.sh               moves an old /root install to the new layout, keeps symlinks
   sysctl.d/90-llm-memory.conf   vm.min_free_kbytes
