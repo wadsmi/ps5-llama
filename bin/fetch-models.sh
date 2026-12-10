@@ -27,7 +27,7 @@ case $MODEL in
   qwen4)
     B=https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-IQ2_XXS
     get $B/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf \
-      514843cfeff9b3d621db01b91ede4607b8796b2a3ad84a22120914bbc1cfa295
+      a3279790ac5ed52479275f9d7877f473f98261620541184d51a46d4414e2cc3b
     get $B/Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf \
       419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4 ;;
   inkling)

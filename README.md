@@ -236,7 +236,10 @@ apt-mark hold linux-ps5 linux-generic linux-image-generic linux-headers-generic 
 add-apt-repository ppa:kisak/kisak-mesa && apt update && apt -y upgrade
 
 # fan control and boost clocks (CPU 3.5 GHz, GPU 2.23 GHz): always run the fan with boost
-apt install -y zlib1g-dev git
+# plus the build tools Setup builds llama.cpp with: compiler, cmake, Vulkan headers and loader,
+# GLSL->SPIR-V compiler, the Vulkan runtime and its tools
+apt install -y zlib1g-dev git build-essential cmake libvulkan-dev glslc spirv-headers \
+  mesa-vulkan-drivers vulkan-tools
 git clone https://github.com/ps5-linux/ps5-linux-tools /opt/ps5-linux-tools
 cd /opt/ps5-linux-tools && make && ./install.sh   # installs and enables ps5fan + ps5boost
 ```
@@ -267,6 +270,10 @@ apt purge -y plymouth gnome-calculator gnome-calendar gnome-characters gnome-clo
   gnome-logs gnome-disk-utility gnome-initial-setup gnome-online-accounts gnome-remote-desktop
 apt purge -y power-profiles-daemon switcheroo-control rtkit
 apt purge -y fwupd fwupd-signed modemmanager restic aspell aspell-en cracklib-runtime
+
+# audio and printing: the console has neither
+apt purge -y pipewire-audio wireplumber pulseaudio cups-daemon legacy-printer-app \
+  libpappl-retrofit1 libpappl1t64
 
 # everything the above left orphaned (several hundred packages)
 apt autoremove --purge -y
@@ -418,7 +425,8 @@ holds every path, so moving the stack is one edit. Step 1 sets all of that up.
    > early: the GPU governor rule from Part 0 step 3, and the fan and GPU sensors under
    > [Temperatures](#temperatures), target it. `ps5-kernel try` switches now; otherwise the next
    > jailbreak boots it.
-2. **Build llama.cpp** with the patches (Vulkan):
+2. **Build llama.cpp** with the patches (Vulkan). The build tools come from
+   [Part 0 step 1](#1-first-boot) (`build-essential`, `cmake`, `libvulkan-dev`, `glslc`, …):
 
    ```bash
    /opt/ps5-llama/bin/build-llama.sh
