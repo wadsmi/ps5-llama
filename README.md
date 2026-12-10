@@ -398,7 +398,7 @@ holds every path, so moving the stack is one edit. Step 1 sets all of that up.
 1. **Clone the repo and set up the service user:**
 
    ```bash
-   git clone https://github.com/fragtion/ps5-llama /opt/ps5-llama
+   git clone $THIS_REPO /opt/ps5-llama
    /opt/ps5-llama/system/setup-service-user.sh
    ```
 
@@ -630,6 +630,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 Did this make you happy? I'd love to do more development like this! Please donate to show your support :)
 
-**PayPal:** [![Donate](https://img.shields.io/badge/Donate-PayPal-green.svg)](https://www.paypal.com/donate/?business=2CGE77L7BZS3S&no_recurring=0)  
-**BTC:** `1Q4QkBn2Rx4hxFBgHEwRJXYHJjtfusnYfy`  
+**PayPal:** [![Donate](https://img.shields.io/badge/Donate-PayPal-green.svg)](https://www.paypal.com/donate/?business=2CGE77L7BZS3S&no_recurring=0)
+**BTC:** `1Q4QkBn2Rx4hxFBgHEwRJXYHJjtfusnYfy`
 **XMR:** `4AfeGxGR4JqDxwVGWPTZHtX5QnQ3dTzwzMWLBFvysa6FTpTbz8Juqs25XuysVfowQoSYGdMESqnvrEQ969nR9Q7mEgpA5Zm`
