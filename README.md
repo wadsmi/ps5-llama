@@ -274,17 +274,12 @@ apt-mark hold linux-ps5 linux-generic linux-image-generic linux-headers-generic 
 # newer Mesa (RADV) than Ubuntu ships
 add-apt-repository ppa:kisak/kisak-mesa && apt update && apt -y upgrade
 
-# fan control and boost clocks (CPU 3.5 GHz, GPU 2.23 GHz): always run the fan with boost
-# plus the build tools Setup builds llama.cpp with: compiler, cmake, Vulkan headers and loader,
-# GLSL->SPIR-V compiler, the Vulkan runtime and its tools
-apt install -y zlib1g-dev git build-essential cmake libvulkan-dev glslc spirv-headers \
-  mesa-vulkan-drivers vulkan-tools
 ```
 
-Clone repos
+Fan control and boost clocks (CPU 3.5 GHz, GPU 2.23 GHz): always run the boost with fan.
+To install fan control and boost, clone ps5-linux-tools and run install
 
 ```sh
-git clone https://github.com/wadsmi/ps5-llama /opt/ps5-llama
 git clone https://github.com/ps5-linux/ps5-linux-tools /opt/ps5-linux-tools
 cd /opt/ps5-linux-tools && make && ./install.sh   # installs and enables ps5fan + ps5boost
 ```
@@ -334,9 +329,7 @@ systemctl set-default multi-user.target
 > is staged separately by the image's `ps5-stage-firmware.service`. Reinstall both packages
 > **before** you reboot.
 
-Reboot (re-jailbreak) and check `free -m`: the desktop's memory is now free for the model.
-
-### 3. Memory and network tuning
+### 3. Memory, fan and network tuning
 
 The files are in [`system/`](system). Copy them on the console, from the repo's root.
 ps5-fan and ps5-kernel live in the repo's bin/; they're used from Temperatures and kernel updates,
@@ -355,6 +348,29 @@ cp system/systemd/ps5fan.service.d/kernel-7.1-only.conf /etc/systemd/system/ps5f
 systemctl daemon-reload
 modprobe tcp_bbr && sysctl --system
 udevadm trigger -s devfreq -c add   # applies the GPU governor now; no-op on kernel 7.1
+```
+
+Increase the temperature target 87 > 90 degree, to lower the fan curve and get an quiter fan.
+Watch the temperature with the dashboard or ps5-fan on terminal if it gets to hot.
+Set back if you encounter problems
+
+```sh
+sudo tee /etc/systemd/system/ps5-fan-target.service >/dev/null <<'EOF'
+[Unit]
+Description=PS5 fan curve target override
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/ps5-llama/bin/ps5-fan target 90
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now ps5-fan-target.service
 ```
 
 - **`90-llm-memory.conf`** keeps 128 MiB free for the kernel, networking and sshd when GPU
@@ -384,7 +400,23 @@ udevadm trigger -s devfreq -c add   # applies the GPU governor now; no-op on ker
   `/etc/modules-load.d/cups-filters.conf` lists `lp` and `ppdev`, which the PS5 kernel doesn't
   have. It's harmless: the remaining modules, `tcp_bbr` among them, still load.
 
-### 4. Kernel updates, without reflashing
+### 4. Reboot
+
+1. Reboot with `poweroff`,
+2. re-jailbreak,
+3. boot linux and
+4. check `free -m`: the desktop's memory is now free for the model.
+
+```sh
+export PS5_USER=ps5_ubuntu_user
+export PS5_IP=10.x.x.x
+```
+
+```
+ssh $PS5_USER@$PS5_IP
+```
+
+### 5. Kernel updates, without reflashing
 
 ps5-linux publishes each kernel as a `linux-ps5` deb on the
 [ps5-linux-patches releases](https://github.com/ps5-linux/ps5-linux-patches/releases), so a new
@@ -447,38 +479,58 @@ holds every path, so moving the stack is one edit. Step 1 sets all of that up.
 
 1. **Clone the repo and set up the service user:**
 
-   ```bash
-   git clone $THIS_REPO /opt/ps5-llama
-   /opt/ps5-llama/system/setup-service-user.sh
-   ```
+Get Root
 
-   The script creates the `ps5llama` user, its directories, `/etc/default/ps5-llama` and the
-   sudoers fragment the dashboard's buttons go through (fan, llama.cpp on/off, kernel updates);
-   it is idempotent, so re-run it after changing paths. The repo's `bin/` *is* the scripts'
-   home (`/opt/ps5-llama/bin`), so nothing needs copying.
+  ```sh
+  sudo su
+  ```
 
-   > [!NOTE]
-   > **Coming from an older install?** If a previous setup lived under `/root`, run
-   > `/opt/ps5-llama/system/migrate-root.sh` now, before step 3: it moves the models, build
-   > tree, logs and kernel debs into the new locations and leaves symlinks at the old paths,
-   > so existing commands keep working. It never overwrites anything and is safe to re-run.
+  Clone this repo:
 
-   > [!NOTE]
-   > **Kernel.** Install kernel 7.3.3 with `ps5-kernel install` ([Part 0 step 4](#4-kernel-updates-without-reflashing))
-   > early: the GPU governor rule from Part 0 step 3, and the fan and GPU sensors under
-   > [Temperatures](#temperatures), target it. `ps5-kernel try` switches now; otherwise the next
-   > jailbreak boots it.
-2. **Build llama.cpp** with the patches (Vulkan). The build tools come from
-   [Part 0 step 1](#1-first-boot) (`build-essential`, `cmake`, `libvulkan-dev`, `glslc`, …):
+  ```sh
+  git clone https://github.com/wadsmi/ps5-llama /opt/ps5-llama
+  ```
 
-   ```bash
-   /opt/ps5-llama/bin/build-llama.sh
-   cd /var/lib/ps5-llama/lamacpp && LD_LIBRARY_PATH=bin build/bin/test-backend-ops -b Vulkan0 -o FLASH_ATTN_EXT
-   # flash attention on this GPU, Inkling's bias included: ends with "2/2 backends passed"
-   # the same with -o MUL_MAT_ID and -o TOPK_MOE checks the MoE kernels from patch 02
-   ```
+  Create the service user for llama.ccp, it will run llama.cpp with restricted permissions
 
-3. **Fetch a model** (checksummed). `MODEL` picks which; the run script must match it (step 4):
+  ```sh
+  /opt/ps5-llama/system/setup-service-user.sh
+  ```
+
+  The script creates the `ps5llama` user, its directories, `/etc/default/ps5-llama` and the
+  sudoers fragment the dashboard's buttons go through (fan, llama.cpp on/off, kernel updates);
+  it is idempotent, so re-run it after changing paths. The repo's `bin/` *is* the scripts'
+  home (`/opt/ps5-llama/bin`), so nothing needs copying.
+
+  > [!NOTE]
+  > **Kernel.** Install kernel 7.3.3 with `ps5-kernel install` ([Part 0 step 4](#4-kernel-updates-without-reflashing))
+  > early: the GPU governor rule from Part 0 step 3, and the fan and GPU sensors under
+  > [Temperatures](#temperatures), target it. `ps5-kernel try` switches now; otherwise the next
+  > jailbreak boots it.
+
+1. **Build llama.cpp** with the patches (Vulkan).
+
+  Install build tools (`build-essential`, `cmake`, `libvulkan-dev`, `glslc`, …):
+
+  ```sh
+  apt install -y zlib1g-dev git build-essential cmake libvulkan-dev glslc spirv-headers \
+  mesa-vulkan-drivers vulkan-tools
+  ```
+
+  Build llama.cpp with patches
+
+  ```bash
+  #$git config --global --add safe.directory /var/lib/ps5-llama/lamacpp
+
+  sudo chown -R "$USER":"ps5llama" /var/lib/ps5-llama/lamacpp
+  /opt/ps5-llama/bin/build-llama.sh
+  cd /var/lib/ps5-llama/lamacpp && LD_LIBRARY_PATH=bin build/bin/test-backend-ops -b Vulkan0 -o FLASH_ATTN_EXT
+  ```
+
+  flash attention on this GPU, Inkling's bias included: ends with "2/2 backends passed"
+  the same with -o MUL_MAT_ID and -o TOPK_MOE checks the MoE kernels from patch 02
+
+1. **Fetch a model** (checksummed). `MODEL` picks which; the run script must match it (step 4):
 
    ```bash
    /opt/ps5-llama/bin/fetch-models.sh                        # Qwen4-35B-A3B, 23.4 GB
@@ -492,7 +544,7 @@ holds every path, so moving the stack is one edit. Step 1 sets all of that up.
    `UUID=<uuid> /mnt/ssd ntfs3 noatime,uid=0,gid=0,nofail,x-systemd.device-timeout=10s 0 0`.
    `ntfs3` refuses a drive Windows didn't shut down cleanly; with the models on it the server then
    can't start, so run `chkdsk /f` on it from Windows if the mount fails.
-4. **Pick the run script, install the service and start it.** `/opt/ps5-llama/bin/run-llama.sh`
+2. **Pick the run script, install the service and start it.** `/opt/ps5-llama/bin/run-llama.sh`
    is Qwen4. For Inkling, copy its script over it first:
 
    ```bash
@@ -511,7 +563,7 @@ holds every path, so moving the stack is one edit. Step 1 sets all of that up.
    `inkling-2-mini`) as the model name and no API key: anyone on the LAN can use it. With Inkling,
    images go in as `image_url` parts, as with any OpenAI vision model. llama.cpp's web UI is at
    `http://<console>:1234`.
-5. **Install the dashboard.**
+3. **Install the dashboard.**
 
    ```bash
    cp /opt/ps5-llama/dash/llm-dash.py /opt/ps5-llama/dash/llm-dash.html /opt/ps5-llama/bin/
@@ -555,7 +607,15 @@ or the setup script's `/etc/profile.d/ps5-llama.sh` if you installed it) to type
 
 ## Troubleshooting
 
-#### Reboots
+### Debug
+
+Run llama.cpp service and watch the logs
+
+```
+tail -f /var/log/ps5-llama/llama-server.log
+```
+
+### Reboots
 
 - **Any reboot drops the jailbreak,** including `systemctl reboot`. Someone has to re-run it at
   the console. Plan maintenance around that.

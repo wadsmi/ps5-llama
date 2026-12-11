@@ -61,5 +61,4 @@ if [ ! -f /etc/profile.d/ps5-llama.sh ]; then
   echo "installed /etc/profile.d/ps5-llama.sh"
 fi
 
-echo "done. Now: clone the repo to $REPO_DIR, install the units, then"
 echo "  systemctl enable --now llama-server llm-dash"
