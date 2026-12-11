@@ -34,10 +34,11 @@ GGML_VK_ALLOW_SYSMEM_FALLBACK=1
 # and never shrinks. Up to ~32K of context prompt reads keep the faster path.
 GGML_VK_FA_DEQUANT_KV_MAX_MB=128
 export GGML_VK_ALLOW_SYSMEM_FALLBACK GGML_VK_FA_DEQUANT_KV_MAX_MB
+# mtp 2 with a reduce context to ~200K is a good trade-off for better decoding performance (+10 tok/s in code generation) and still offer quite bit of context space
 exec ./build/bin/llama-server \
   -m "$MODELS_DIR/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf" --alias qwen4 \
   -ngl 99 -fit off -lm mmap -lzm on \
-  -np 1 -fa on -c 131072 -ctk q4_0 -ctv q4_0 -ub 256 --cache-ram 0 --ctx-checkpoints 1 \
+  -np 1 -fa on -c 200000 -ctk q4_0 -ctv q4_0 -ub 256 --cache-ram 0 --ctx-checkpoints 1 \
   --jinja \
   --host 0.0.0.0 --port 1234 \
   --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 \
