@@ -48,7 +48,7 @@ is doing, and everything else that would take memory from the model is gone.
 Pick one model; the console holds one at a time.
 
 | | Qwen4-35B-A3B (default) | Inkling-2-Mini |
-|---|---|---|
+| --- | --- | --- |
 | Quant, files | unsloth UD-IQ2_XXS, 23.4 GB | unsloth UD-IQ2_XXS, 8.5 GB + 0.6 GB vision |
 | Context | 262,144, text only | 262,144 with vision |
 | Generation, short prompt | ~64 tok/s | ~44 tok/s |
@@ -67,7 +67,7 @@ at unsloth's UD-IQ2_XXS quant, at 262,144 tokens of q4_0 KV. Measured on the con
 (llama.cpp 8387d233a with the two [patches](patches)):
 
 | Prompt | Prompt read | Generation | Recall (4 facts spread through the prompt) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | short (rewriting a 190-line file with a rename) | 395 tok/s | 64 tok/s, output exact | — |
 | short (new text) | — | 64 tok/s | — |
 | 217K tokens | 207 tok/s (17.5 min) | **36 tok/s** | 3/4 |
@@ -78,6 +78,7 @@ the same test, but at 21 tok/s.
 
 **Agentic coding** (7 small repo tasks: the model reads, edits and tests the code through tool calls,
 then hidden tests check the result):
+
 - **These exact flags:** 7/7 on 2026-12-07, with no memory trouble. 4.9 min and 14.4K generated
   tokens a task; the deepest context was 49K. One malformed tool call and one failed edit, both
   recovered.
@@ -110,7 +111,7 @@ active per token, natively multimodal) at unsloth's UD-IQ2_XXS quant (8.5 GB), w
 projector, at 262,144 tokens of q4_0 KV. Measured on the console, 2026-11-23:
 
 | Prompt | Prompt read | Generation | Recall (4 facts spread through the prompt) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | short | 118–142 tok/s | 34–35 tok/s | — |
 | 123K tokens | 141 tok/s | 19.5 tok/s | 4/4 |
 | 241K tokens | 96 tok/s | 13.7 tok/s | 4/4 |
@@ -197,6 +198,7 @@ kernel 7.1.7). The loader payload came from the **soniciso1 fork**
 > ps5-linux project and its forks for a loader that matches it.
 
 **Console settings, once:**
+
 1. `Settings → System → Power Saving → Features Available in Rest Mode → Supply Power to USB Ports`:
    **Always**.
 2. `Settings → HDMI → Enable HDMI Device Link`: **off**.
@@ -204,6 +206,7 @@ kernel 7.1.7). The loader payload came from the **soniciso1 fork**
    front-top USB 2.0 port.
 
 **Flash the drive:**
+
 1. Write the image with [balenaEtcher](https://etcher.balena.io/) (or `dd`).
 2. Before the first boot, edit two files on the image's FAT boot partition:
    - `vram.txt`: `0x200000000` (an 8 GiB VRAM carve-out). The valid sizes are 256 MB up to 12 GB.
@@ -217,6 +220,7 @@ kernel 7.1.7). The loader payload came from the **soniciso1 fork**
    ```
 
 **Every boot:**
+
 1. **Power-cycle the console** (a full shutdown, not rest mode).
 2. Run your jailbreak in the console's browser until an ELF loader listens on port 9021.
 3. Send **only** the loader ELF: `nc <console-ip> 9021 < ps5-linux-loader.elf` or similar.
@@ -430,10 +434,11 @@ holds every path, so moving the stack is one edit. Step 1 sets all of that up.
 
    ```bash
    /opt/ps5-llama/bin/build-llama.sh
-   cd /var/lib/ps5-llama/build && LD_LIBRARY_PATH=bin bin/test-backend-ops -b Vulkan0 -o FLASH_ATTN_EXT
+   cd /var/lib/ps5-llama/build && LD_LIBRARY_PATH=bin build/bin/test-backend-ops -b Vulkan0 -o FLASH_ATTN_EXT
    # flash attention on this GPU, Inkling's bias included: ends with "2/2 backends passed"
    # the same with -o MUL_MAT_ID and -o TOPK_MOE checks the MoE kernels from patch 02
    ```
+
 3. **Fetch a model** (checksummed). `MODEL` picks which; the run script must match it (step 4):
 
    ```bash
@@ -512,6 +517,7 @@ or the setup script's `/etc/profile.d/ps5-llama.sh` if you installed it) to type
 ## Troubleshooting
 
 #### Reboots
+
 - **Any reboot drops the jailbreak,** including `systemctl reboot`. Someone has to re-run it at
   the console. Plan maintenance around that.
 - **A soft reboot keeps it.** `ps5-kernel try`, like the image's `/boot/efi/kexec.sh`,
@@ -520,16 +526,16 @@ or the setup script's `/etc/profile.d/ps5-llama.sh` if you installed it) to type
   about 25 s, which makes it a quick way to pick up a glibc or Mesa update. Never into an older
   kernel (see [step 4](#4-kernel-updates-without-reflashing)).
 
-
 #### Two NICs in one subnet: ARP flux
 Ethernet and Wi-Fi both get addresses in your LAN. By default Linux answers ARP for any of its
 addresses on any interface. The router can then learn the wrong MAC for an address, and
 NetworkManager reports address conflicts. `92-llm-arp.conf` fixes it.
-- **Check the route:** `ip route get <a LAN client>` should say `dev enp64s0f2` (ethernet).
 
+- **Check the route:** `ip route get <a LAN client>` should say `dev enp64s0f2` (ethernet).
 
 #### Disk space
 A 32 GB drive fits the debloated Ubuntu, the build and one model:
+
 - **Qwen4** (23.4 GB) leaves ~1.5 GB free. Nothing else fits beside it, and the build needs about
   1 GB, so run `apt clean` and `journalctl --vacuum-size=100M` before rebuilding.
 - **Inkling** (9.1 GB, or 11.4 GB for IQ3_S) leaves room to spare. A second drive for
