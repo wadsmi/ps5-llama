@@ -220,11 +220,44 @@ kernel 7.1.7). The loader payload came from the **soniciso1 fork**
 
 ### 1. First boot
 
+Set up SSH and work from your PC from here on.
+`openssh-server` is installed per default, if not run
+
+```sh
+apt install openssh-server
+```
+
+Copy your ssh key from your `local machine` to your `ubuntu linux (ps5)`
+
+```sh
+export PS5_USER=ps5_ubuntu_user
+export PS5_IP=10.x.x.x
+ssh-copy-id -i ~/.ssh/id_ed25519.pub $PS5_USER$@$PS5_IP
+ssh $PS5_USER@$PS5_IP
+```
+
+Get root user:
+
+```sh
+sudo su
+```
+
 Boot Linux and edit two files on the image's FAT boot partition:
 
-- `vram.txt`: `0x200000000` (an 8 GiB VRAM carve-out). The valid sizes are 256 MB up to 12 GB.
-- `cmdline.txt`: append `ttm.pages_limit=4063232`. That is 15.5 GiB of GTT in 4 KiB pages; the
+- `/boot/efi/vram.txt`: `0x200000000` (an 8 GiB VRAM carve-out). The valid sizes are 256 MB up to 12 GB.
+
+  ```sh
+    echo "0x200000000" > /boot/efi/vram.txt
+  ```
+
+- `/boot/efi/cmdline.txt`: append `ttm.pages_limit=4063232`. That is 15.5 GiB of GTT in 4 KiB pages; the
      default cap is lower, and the GPU reads GTT as fast as the carve-out.
+
+  Creates a backup and appends ttm.pages_limit
+
+  ```sh
+  sed -i.bak '$ s/$/ ttm.pages_limit=4063232/' /boot/efi/cmdline.txt
+  ```
 
    A complete `cmdline.txt` line looks like this:
 
@@ -232,8 +265,9 @@ Boot Linux and edit two files on the image's FAT boot partition:
    root=LABEL=ubuntu2604 rw rootwait console=ttyTitania0 console=tty0 video=DP-1:1920x1080@60 mitigations=off idle=halt preempt=full ttm.pages_limit=4063232
    ```
 
-```bash
-# the console boots the ps5-linux kernel from the boot partition: don't let apt replace it
+The console boots the ps5-linux kernel from the boot partition: don't let apt replace it
+
+```sh
 apt-mark hold linux-ps5 linux-generic linux-image-generic linux-headers-generic \
   linux-generic-hwe-26.04 linux-image-generic-hwe-26.04 linux-headers-generic-hwe-26.04
 
@@ -249,26 +283,10 @@ apt install -y zlib1g-dev git build-essential cmake libvulkan-dev glslc spirv-he
 
 Clone repos
 
-```
+```sh
 git clone https://github.com/wadsmi/ps5-llama /opt/ps5-llama
 git clone https://github.com/ps5-linux/ps5-linux-tools /opt/ps5-linux-tools
 cd /opt/ps5-linux-tools && make && ./install.sh   # installs and enables ps5fan + ps5boost
-```
-
-Set up SSH and work from your PC from here on.
-`openssh-server` is installed per default, if not run
-
-```sh
-apt install openssh-server
-```
-
-Copy your ssh key from your `local machine` to your `ubuntu linux (ps5)`
-
-```sh
-export PS5_USER=ps5_ubuntu_user
-export PS5_IP=10.x.x.x
-ssh-copy-id -i ~/.ssh/id_ed25519.pub $PS5_USER$@$PS5_IP
-ssh $PS5_USER@$PS5_IP
 ```
 
 ### 2. Debloat
