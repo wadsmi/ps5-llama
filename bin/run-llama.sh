@@ -24,10 +24,10 @@
 # Paths come from /etc/default/ps5-llama (template: system/ps5-llama.env); the fallbacks below keep
 # today's layout when it's absent.
 [ -r /etc/default/ps5-llama ] && . /etc/default/ps5-llama
-: "${BUILD_DIR:=/var/lib/ps5-llama/build}"
+: "${LLAMACPP_DIR:=/var/lib/ps5-llama/build}"
 : "${MODELS_DIR:=/var/lib/ps5-llama/models}"
-cd "$BUILD_DIR"
-LD_LIBRARY_PATH="$BUILD_DIR/build/bin"
+cd "$LLAMACPP_DIR"
+LD_LIBRARY_PATH="$LLAMACPP_DIR/build/bin"
 export LD_LIBRARY_PATH
 GGML_VK_ALLOW_SYSMEM_FALLBACK=1
 # Cap llama.cpp's f16 K/V scratch for flash attention (patches/01). Uncapped it grows with the context
@@ -37,7 +37,9 @@ export GGML_VK_ALLOW_SYSMEM_FALLBACK GGML_VK_FA_DEQUANT_KV_MAX_MB
 exec ./build/bin/llama-server \
   -m "$MODELS_DIR/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf" --alias qwen4 \
   -ngl 99 -fit off -lm mmap -lzm on \
-  -np 1 -fa on -c 262144 -ctk q4_0 -ctv q4_0 -ub 256 --cache-ram 0 --ctx-checkpoints 1 \
+  -np 1 -fa on -c 131072 -ctk q4_0 -ctv q4_0 -ub 256 --cache-ram 0 --ctx-checkpoints 1 \
   --jinja \
   --host 0.0.0.0 --port 1234 \
-  --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0
+  --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 \
+  --spec-type draft-mtp \
+  --spec-draft-n-max 2

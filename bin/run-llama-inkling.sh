@@ -19,11 +19,11 @@
 # Paths come from /etc/default/ps5-llama (template: system/ps5-llama.env); the fallbacks below keep
 # today's layout when it's absent.
 [ -r /etc/default/ps5-llama ] && . /etc/default/ps5-llama
-: "${BUILD_DIR:=/var/lib/ps5-llama/build}"
+: "${LLAMACPP_DIR:=/var/lib/ps5-llama/build}"
 : "${MODELS_DIR:=/var/lib/ps5-llama/models}"
 : "${BIN_DIR:=/opt/ps5-llama/bin}"
-cd "$BUILD_DIR"
-LD_LIBRARY_PATH="$BUILD_DIR/build/bin"
+cd "$LLAMACPP_DIR"
+LD_LIBRARY_PATH="$LLAMACPP_DIR/build/bin"
 export LD_LIBRARY_PATH
 # Cap llama.cpp's f16 K/V scratch for flash attention (patches/01). Uncapped it grows by 4 KiB per
 # context token and never shrinks. Up to ~32K of context prompt reads keep the faster path.

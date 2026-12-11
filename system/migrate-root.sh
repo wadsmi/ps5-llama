@@ -18,7 +18,7 @@ ENVFILE=${ENVFILE:-/etc/default/ps5-llama}
 : "${BIN_DIR:=/opt/ps5-llama/bin}"
 : "${LOG_DIR:=/var/log/ps5-llama}"
 : "${MODELS_DIR:=/var/lib/ps5-llama/models}"
-: "${BUILD_DIR:=/var/lib/ps5-llama/build}"
+: "${LLAMACPP_DIR:=/var/lib/ps5-llama/build}"
 : "${DEBS_DIR:=/var/lib/ps5-llama/kernel-debs}"
 
 # The old layout's home; /root on a real console.
@@ -62,7 +62,7 @@ echo "migrate-root.sh: $OLD_ROOT -> FHS layout"
 
 # data
 mover "$OLD_ROOT/models"      "$MODELS_DIR"  models
-mover "$OLD_ROOT/llm/master"  "$BUILD_DIR"   build
+mover "$OLD_ROOT/llm/master"  "$LLAMACPP_DIR"   build
 mover "$OLD_ROOT/kernel-debs" "$DEBS_DIR"    kernel-debs
 
 # logs: merge the directory rather than moving it wholesale, so a running llama-server.log
@@ -94,7 +94,7 @@ if [ -d "$OLD_ROOT/bin" ] && [ ! -L "$OLD_ROOT/bin" ]; then
     fi
 fi
 
-fix_owner "$MODELS_DIR" "$BUILD_DIR" "$DEBS_DIR"
+fix_owner "$MODELS_DIR" "$LLAMACPP_DIR" "$DEBS_DIR"
 
 echo
 if [ "$moved" -eq 0 ] && [ "$skipped" -eq 0 ] && [ "$linked" -eq 0 ]; then
