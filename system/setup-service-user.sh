@@ -14,6 +14,7 @@ GROUP=ps5llama
 if ! id "$USER" > /dev/null 2>&1; then
   useradd --system --no-create-home --shell /usr/sbin/nologin \
     --home-dir /var/lib/ps5-llama --comment "ps5-llama services" "$USER"
+  usermod -aG render,video "$USER"
   echo "created user $USER"
 fi
 
@@ -33,7 +34,7 @@ PS5LLAMA_DIR=$REPO_DIR
 BIN_DIR=$REPO_DIR/bin
 LOG_DIR=/var/log/ps5-llama
 MODELS_DIR=/var/lib/ps5-llama/models
-BUILD_DIR=/var/lib/ps5-llama/build
+LLAMACPP_DIR=/var/lib/ps5-llama/build
 DEBS_DIR=/var/lib/ps5-llama/kernel-debs
 EOF
   echo "wrote /etc/default/ps5-llama"

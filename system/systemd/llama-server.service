@@ -11,6 +11,7 @@ Group=ps5llama
 # which run-llama.sh and wait-gpu read for the model, build and log locations. systemd does not
 # expand variables in these directives, so they are literal; to move the stack, change them here too.
 # amdgpu may still be loading at boot; without a GPU llama.cpp would run on the CPU instead of failing
+SupplementaryGroups=render video
 ExecStartPre=/opt/ps5-llama/bin/wait-gpu
 TimeoutStartSec=300
 ExecStart=/opt/ps5-llama/bin/run-llama.sh
