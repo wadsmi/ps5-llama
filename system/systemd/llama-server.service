@@ -12,6 +12,9 @@ Group=ps5llama
 # expand variables in these directives, so they are literal; to move the stack, change them here too.
 # amdgpu may still be loading at boot; without a GPU llama.cpp would run on the CPU instead of failing
 SupplementaryGroups=render video
+CacheDirectory=ps5llama
+Environment=XDG_CACHE_HOME=/var/cache/ps5llama
+Environment=MESA_SHADER_CACHE_DIR=/var/cache/ps5llama/mesa
 ExecStartPre=/opt/ps5-llama/bin/wait-gpu
 TimeoutStartSec=300
 ExecStart=/opt/ps5-llama/bin/run-llama.sh
