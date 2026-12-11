@@ -434,7 +434,7 @@ holds every path, so moving the stack is one edit. Step 1 sets all of that up.
 
    ```bash
    /opt/ps5-llama/bin/build-llama.sh
-   cd /var/lib/ps5-llama/build && LD_LIBRARY_PATH=bin build/bin/test-backend-ops -b Vulkan0 -o FLASH_ATTN_EXT
+   cd /var/lib/ps5-llama/lamacpp && LD_LIBRARY_PATH=bin build/bin/test-backend-ops -b Vulkan0 -o FLASH_ATTN_EXT
    # flash attention on this GPU, Inkling's bias included: ends with "2/2 backends passed"
    # the same with -o MUL_MAT_ID and -o TOPK_MOE checks the MoE kernels from patch 02
    ```

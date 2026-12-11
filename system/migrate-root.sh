@@ -18,7 +18,7 @@ ENVFILE=${ENVFILE:-/etc/default/ps5-llama}
 : "${BIN_DIR:=/opt/ps5-llama/bin}"
 : "${LOG_DIR:=/var/log/ps5-llama}"
 : "${MODELS_DIR:=/var/lib/ps5-llama/models}"
-: "${LLAMACPP_DIR:=/var/lib/ps5-llama/build}"
+: "${LLAMACPP_DIR:=/var/lib/ps5-llama/lamacpp}"
 : "${DEBS_DIR:=/var/lib/ps5-llama/kernel-debs}"
 
 # The old layout's home; /root on a real console.

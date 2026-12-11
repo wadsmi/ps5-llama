@@ -7,7 +7,7 @@
 # Paths come from /etc/default/ps5-llama (template: system/ps5-llama.env); the fallback below keeps
 # today's layout when it's absent.
 [ -r /etc/default/ps5-llama ] && . /etc/default/ps5-llama
-: "${LLAMACPP_DIR:=/var/lib/ps5-llama/build}"
+: "${LLAMACPP_DIR:=/var/lib/ps5-llama/lamacpp}"
 BIN=${LLAMA_BIN:-$LLAMACPP_DIR/build/bin}
 LD_LIBRARY_PATH=$BIN
 export LD_LIBRARY_PATH

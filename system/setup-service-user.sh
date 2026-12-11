@@ -19,7 +19,7 @@ if ! id "$USER" > /dev/null 2>&1; then
 fi
 
 # data and logs belong to the services; the repo stays root-owned and world-readable
-for d in /var/lib/ps5-llama/models /var/lib/ps5-llama/build /var/lib/ps5-llama/kernel-debs \
+for d in /var/lib/ps5-llama/models /var/lib/ps5-llama/lamacpp /var/lib/ps5-llama/kernel-debs \
          /var/log/ps5-llama; do
   mkdir -p "$d"
   chown "$USER:$GROUP" "$d"
@@ -34,7 +34,7 @@ PS5LLAMA_DIR=$REPO_DIR
 BIN_DIR=$REPO_DIR/bin
 LOG_DIR=/var/log/ps5-llama
 MODELS_DIR=/var/lib/ps5-llama/models
-LLAMACPP_DIR=/var/lib/ps5-llama/build
+LLAMACPP_DIR=/var/lib/ps5-llama/lamacpp
 DEBS_DIR=/var/lib/ps5-llama/kernel-debs
 EOF
   echo "wrote /etc/default/ps5-llama"

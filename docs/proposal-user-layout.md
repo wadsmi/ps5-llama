@@ -16,11 +16,11 @@ root, with best-practice FHS locations, and why.
 README sections that used to write to or operate as root:
 
 | Section | Before | Now |
-|---|---|---|
+| --- | --- | --- |
 | **Part 0, step 1 (First boot)** | `git clone … /root/ps5-linux-tools` | `git clone … /opt/ps5-linux-tools` |
 | **Part 0, step 3 (Memory and network tuning)** | `mkdir -p /root/bin && cp bin/ps5-fan bin/ps5-kernel /root/bin/` | copies the tuning files from `system/` into `/etc/` — no `/root/bin` |
 | **Setup, intro line** | *"After Part 0, everything lives under `/root`."* | "Nothing lives under `/root`": repo in `/opt/ps5-llama`, data in `/var/lib/ps5-llama`, logs in `/var/log/ps5-llama` |
-| **Setup, step 1** | `git clone … /root/ps5-llama`, `mkdir -p /root/bin`, build and run tests from `/root/llm/master` | `git clone … /opt/ps5-llama` + `setup-service-user.sh` (user, dirs, env file, sudoers); build from `/var/lib/ps5-llama/build` |
+| **Setup, step 1** | `git clone … /root/ps5-llama`, `mkdir -p /root/bin`, build and run tests from `/root/llm/master` | `git clone … /opt/ps5-llama` + `setup-service-user.sh` (user, dirs, env file, sudoers); build from `/var/lib/ps5-llama/lamacpp` |
 | **Setup, step 2** | `MODELS=/mnt/ssd/models …`, symlink into `/root/models` | `MODELS=/mnt/ssd/models …`, symlink into `/var/lib/ps5-llama/models` |
 | **Setup, step 3–4** | copy scripts to `/root/bin/run-llama.sh`, `cp dash/… /root/bin/` | run scripts are used in place from `/opt/ps5-llama/bin` (only the Inkling one is copied over `run-llama.sh`); dash files are copied to `/opt/ps5-llama/bin/` |
 | **Day to day** | `tail -f /root/logs/llama-server.log`, editing `/root/bin/run-llama.sh`, `ps5-fan` | `tail -f /var/log/ps5-llama/llama-server.log`, editing `/opt/ps5-llama/bin/run-llama.sh`, `ps5-fan` |
@@ -30,8 +30,8 @@ But the problem wasn't only the README. The code hardcoded `/root` too, so chang
 alone would have broken everything:
 
 | File | Before | Now |
-|---|---|---|
-| `bin/build-llama.sh` | build dir, logs, fallback patches path under `/root` | `/var/lib/ps5-llama/build`, `/var/log/ps5-llama`, `/opt/ps5-llama` |
+| --- | --- | --- |
+| `bin/build-llama.sh` | build dir, logs, fallback patches path under `/root` | `/var/lib/ps5-llama/lamacpp`, `/var/log/ps5-llama`, `/opt/ps5-llama` |
 | `bin/fetch-models.sh` | `D=${MODELS:-/root/models}` | `D=${MODELS:-/var/lib/ps5-llama/models}` |
 | `bin/run-llama.sh`, `run-llama-inkling.sh`, `run-llama-inkling-iq3s.sh` | workdir, lib path, model paths under `/root` | `/var/lib/ps5-llama/{build,models}`, `/opt/ps5-llama/bin` |
 | `bin/ps5-kernel` | `DEBS=/root/kernel-debs` | `/var/lib/ps5-llama/kernel-debs` |
@@ -39,7 +39,7 @@ alone would have broken everything:
 | `system/systemd/llama-server.service` | `ExecStartPre/ExecStart`, `WorkingDirectory`, `RequiresMountsFor=/root/models`, log paths | FHS paths, `User=ps5llama` |
 | `dash/llm-dash.service` | `/root/bin/llm-dash.py` | `/opt/ps5-llama/bin/llm-dash.py`, `User=ps5llama` |
 | `dash/llm-dash.py` | log, script, models and bin paths as literals | reads `/etc/default/ps5-llama`, falls back to the FHS paths |
-| `bin/wait-gpu` | build dir under `/root` | `/var/lib/ps5-llama/build` |
+| `bin/wait-gpu` | build dir under `/root` | `/var/lib/ps5-llama/lamacpp` |
 
 ---
 
@@ -74,7 +74,7 @@ logs under `/var/log`, and run the services as a dedicated unprivileged user.**
   bin/                          # scripts, invoked as-is
 /usr/local/lib/ps5-llama/       # (optional) built llama.cpp, or keep it in /opt/ps5-llama/llm
 /var/lib/ps5-llama/models/      # GGUFs (this is *data*, not root's home)
-/var/lib/ps5-llama/build/       # build tree (or keep building inside /opt/ps5-llama)
+/var/lib/ps5-llama/lamacpp/       # build tree (or keep building inside /opt/ps5-llama)
 /var/lib/ps5-llama/kernel-debs/ # downloaded kernel debs
 /var/log/ps5-llama/             # llama-server.log, build.log
 /etc/ps5-llama/                 # run-script config, if split from code
@@ -83,12 +83,12 @@ logs under `/var/log`, and run the services as a dedicated unprivileged user.**
 Mapping of today's paths:
 
 | Today | Proposed |
-|---|---|
+| --- | --- |
 | `/root/ps5-linux-tools` | `/opt/ps5-linux-tools` |
 | `/root/ps5-llama` | `/opt/ps5-llama` |
 | `/root/bin/*` | `/opt/ps5-llama/bin/*`, invoked by absolute path |
 | `/root/models` | `/var/lib/ps5-llama/models` |
-| `/root/llm/master` | `/var/lib/ps5-llama/build` (build output is data, not code) |
+| `/root/llm/master` | `/var/lib/ps5-llama/lamacpp` (build output is data, not code) |
 | `/root/logs` | `/var/log/ps5-llama` |
 | `/root/kernel-debs` | `/var/lib/ps5-llama/kernel-debs` |
 | `/root/bin/run-llama.sh` etc. | stay scripts, but read paths from env/config, not hardcode |
@@ -116,18 +116,22 @@ useradd --system --no-create-home --shell /usr/sbin/nologin --home-dir /var/lib/
 
 Then:
 
-- `llama-server.service` gets `User=ps5llama`, `Group=ps5llama`, `WorkingDirectory=/var/lib/ps5-llama/build`,
+- `llama-server.service` gets `User=ps5llama`, `Group=ps5llama`, `WorkingDirectory=/var/lib/ps5-llama/lamacpp`,
   `StateDirectory=ps5-llama` (systemd creates and chowns `/var/lib/ps5-llama` for you), and
   `LogsDirectory` or explicit `/var/log/ps5-llama` paths.
 - Ownership after install:
+
   ```bash
   chown -R ps5llama:ps5llama /var/lib/ps5-llama /var/log/ps5-llama
   ```
+
 - **Fan, kernel and other privileged helpers stay root**, but only through sudoers fragments:
+
   ```
   # /etc/sudoers.d/ps5llama
   ps5llama ALL=(root) NOPASSWD: /opt/ps5-llama/bin/ps5-fan, /opt/ps5-llama/bin/ps5-kernel, /usr/bin/systemctl start llama-server, /usr/bin/systemctl stop llama-server, /usr/bin/systemctl restart llama-server
   ```
+
   The dashboard calls `sudo /opt/ps5-llama/bin/ps5-fan …` — privileged ops stay explicit and
   auditable rather than "the whole service is root".
 - `llm-dash.service` also runs as `ps5llama`; it only needs to read `/var/log/ps5-llama` and call

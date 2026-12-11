@@ -185,7 +185,7 @@ PATTERNS = {
 }
 MODEL = re.compile(r"loading model '([^']+)'")
 LISTENING = re.compile(r"listening on http")
-# a fatal error, e.g. "/var/lib/ps5-llama/build/.../llama-model.cpp:650: <message>" (no time prefix)
+# a fatal error, e.g. "/var/lib/ps5-llama/lamacpp/.../llama-model.cpp:650: <message>" (no time prefix)
 FATAL = re.compile(r"\.(?:cpp|c|h):\d+: (.+)$")
 
 
