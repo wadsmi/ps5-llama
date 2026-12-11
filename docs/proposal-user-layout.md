@@ -69,7 +69,7 @@ alone would have broken everything:
 The principle: **code in standard FHS locations, data under `/var/lib`, config under `/etc`,
 logs under `/var/log`, and run the services as a dedicated unprivileged user.**
 
-```
+```plain
 /opt/ps5-llama/                 # project checkout (git clone target)
   bin/                          # scripts, invoked as-is
 /usr/local/lib/ps5-llama/       # (optional) built llama.cpp, or keep it in /opt/ps5-llama/llm
@@ -127,7 +127,7 @@ Then:
 
 - **Fan, kernel and other privileged helpers stay root**, but only through sudoers fragments:
 
-  ```
+  ```bash
   # /etc/sudoers.d/ps5llama
   ps5llama ALL=(root) NOPASSWD: /opt/ps5-llama/bin/ps5-fan, /opt/ps5-llama/bin/ps5-kernel, /usr/bin/systemctl start llama-server, /usr/bin/systemctl stop llama-server, /usr/bin/systemctl restart llama-server
   ```
