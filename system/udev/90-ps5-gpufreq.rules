@@ -2,4 +2,5 @@
 # Kernel 7.3's default governor, simple_ondemand, samples load every 50 ms and reads a GPU that waits
 # between short bursts as idle: in one test decode spent ~60% of the time below 2230 MHz, 40% at 500,
 # and ran 9.5 t/s instead of 16.8.
-ACTION=="add", SUBSYSTEM=="devfreq", KERNEL=="ps5-gpufreq", ATTR{governor}="performance"
+#ACTION=="add", SUBSYSTEM=="devfreq", KERNEL=="ps5-gpufreq", ATTR{governor}="performance"
+ACTION=="add", SUBSYSTEM=="devfreq", KERNEL=="ps5-gpufreq", ATTR{governor}="simple_ondemand"
