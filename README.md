@@ -262,13 +262,13 @@ Set up SSH and work from your PC from here on.
 apt install openssh-server
 ```
 
-Copy your ssh key from your local machine to your ubuntu linux (ps5)
+Copy your ssh key from your `local machine` to your `ubuntu linux (ps5)`
 
 ```sh
 export PS5_USER=ps5_ubuntu_user
 export PS5_IP=10.x.x.x
 ssh-copy-id -i ~/.ssh/id_ed25519.pub $PS5_USER$@$PS5_IP
-ssh $PS5_USER$@$PS5_IP
+ssh $PS5_USER@$PS5_IP
 ```
 
 ### 2. Debloat
