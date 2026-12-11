@@ -34,7 +34,7 @@ is doing, and everything else that would take memory from the model is gone.
 - [What you need](#what-you-need)
 - [How it works](#how-it-works)
 - [Part 0: Ubuntu on the PS5, debloated](#part-0-ubuntu-on-the-ps5-debloated)
-- [Setup](#setup)
+- [Part 1: Setup](#part-1-setup)
 - [Day to day](#day-to-day)
 - [Troubleshooting](#troubleshooting)
 - [Repository layout](#repository-layout)
@@ -118,7 +118,7 @@ projector, at 262,144 tokens of q4_0 KV. Measured on the console, 2026-11-23:
 | 259K tokens (99% of the context) | 91 tok/s | 13.2 tok/s | 4/4 |
 
 - **Newer builds are faster at depth:** on 2026-12-03 (llama.cpp ff37ac728, Mesa 26.3.1, kernel
-  build 768f934) a 244K-token recall got 4/4 at 100 tok/s prompt read and **21.4 tok/s**
+  build da36fbe) a 244K-token recall got 4/4 at 100 tok/s prompt read and **21.4 tok/s**
   generation (13.4 on the previous build). llama-bench: generation 44.4 tok/s (was 42.5), and
   38.6 at 32K of context (was 32.8).
 - **Faster edits (n-gram drafting):** `--spec-type ngram-mod` guesses the next tokens from text
@@ -147,8 +147,7 @@ projector, at 262,144 tokens of q4_0 KV. Measured on the console, 2026-11-23:
 Inkling needs nothing extra any more. Its attention adds a relative-position bias; without a GPU
 kernel for it, llama.cpp materialises that bias, which costs a 3.4 GB compute buffer at 32K and
 rules out 262K. PR #32740 computes it inside flash attention instead (242 MB at 32K on Vulkan), and
-upstream now has all of it, Vulkan kernel and q4_0/q8_0 KV included (#32740, #33053, #32898,
-#33178).
+upstream now has all of it, Vulkan kernel and q4_0/q8_0 KV included (#32740, #33053, #32898, #33178).
 
 ## What you need
 
@@ -208,16 +207,6 @@ kernel 7.1.7). The loader payload came from the **soniciso1 fork**
 **Flash the drive:**
 
 1. Write the image with [balenaEtcher](https://etcher.balena.io/) (or `dd`).
-2. Before the first boot, edit two files on the image's FAT boot partition:
-   - `vram.txt`: `0x200000000` (an 8 GiB VRAM carve-out). The valid sizes are 256 MB up to 12 GB.
-   - `cmdline.txt`: append `ttm.pages_limit=4063232`. That is 15.5 GiB of GTT in 4 KiB pages; the
-     default cap is lower, and the GPU reads GTT as fast as the carve-out.
-
-   A complete line looks like this:
-
-   ```
-   root=LABEL=ubuntu2604 rw rootwait console=ttyTitania0 console=tty0 video=DP-1:1920x1080@60 mitigations=off idle=halt preempt=full ttm.pages_limit=4063232
-   ```
 
 **Every boot:**
 
@@ -230,6 +219,18 @@ kernel 7.1.7). The loader payload came from the **soniciso1 fork**
    means Linux is booting.
 
 ### 1. First boot
+
+Boot Linux and edit two files on the image's FAT boot partition:
+
+- `vram.txt`: `0x200000000` (an 8 GiB VRAM carve-out). The valid sizes are 256 MB up to 12 GB.
+- `cmdline.txt`: append `ttm.pages_limit=4063232`. That is 15.5 GiB of GTT in 4 KiB pages; the
+     default cap is lower, and the GPU reads GTT as fast as the carve-out.
+
+   A complete `cmdline.txt` line looks like this:
+
+   ```conf
+   root=LABEL=ubuntu2604 rw rootwait console=ttyTitania0 console=tty0 video=DP-1:1920x1080@60 mitigations=off idle=halt preempt=full ttm.pages_limit=4063232
+   ```
 
 ```bash
 # the console boots the ps5-linux kernel from the boot partition: don't let apt replace it
@@ -244,11 +245,26 @@ add-apt-repository ppa:kisak/kisak-mesa && apt update && apt -y upgrade
 # GLSL->SPIR-V compiler, the Vulkan runtime and its tools
 apt install -y zlib1g-dev git build-essential cmake libvulkan-dev glslc spirv-headers \
   mesa-vulkan-drivers vulkan-tools
+```
+
+Clone repos
+
+```
+git clone https://github.com/wadsmi/ps5-llama /opt/ps5-llama
 git clone https://github.com/ps5-linux/ps5-linux-tools /opt/ps5-linux-tools
 cd /opt/ps5-linux-tools && make && ./install.sh   # installs and enables ps5fan + ps5boost
 ```
 
-Set up SSH (`apt install openssh-server`) and work from your PC from here on.
+Set up SSH and work from your PC from here on.
+`openssh-server` is installed per default, if not run
+
+
+```sh
+apt install openssh-server
+```
+
+Copy your ssh key from your local machine to your ubuntu linux (ps5)
+ssh-copy-id -i ~/.ssh/id_ed25519.pub $USER$@10.10.0.131
 
 ### 2. Debloat
 
@@ -299,16 +315,16 @@ Reboot (re-jailbreak) and check `free -m`: the desktop's memory is now free for 
 
 ### 3. Memory and network tuning
 
-The files are in [`system/`](system). Copy them on the console, from the repo's root:
+The files are in [`system/`](system). Copy them on the console, from the repo's root.
+ps5-fan and ps5-kernel live in the repo's bin/; they're used from Temperatures and kernel updates,
+and Setup only puts bin/ on PATH.
 
 ```bash
-cd /opt/ps5-llama   # wherever you cloned the repo
+cd /opt/ps5-llama
 cp system/sysctl.d/*.conf /etc/sysctl.d/          # min_free_kbytes, BBR, ARP (see the comments)
 cp system/modules-load.d/bbr.conf /etc/modules-load.d/
 cp system/zram-generator.conf /etc/systemd/       # compressed swap, half of RAM, zstd
 cp system/udev/90-ps5-gpufreq.rules /etc/udev/rules.d/   # GPU at its top clock (kernel 7.3), see kernel updates below
-# ps5-fan and ps5-kernel live in the repo's bin/; they're used from Temperatures and kernel updates,
-# and Setup only puts bin/ on PATH. The tuning above doesn't need them.
 mkdir -p /etc/systemd/system/ps5-stage-firmware.service.d   # boot ordering fix, see below
 cp system/systemd/ps5-stage-firmware.service.d/ordering.conf /etc/systemd/system/ps5-stage-firmware.service.d/
 mkdir -p /etc/systemd/system/ps5fan.service.d   # ps5_control --fan only on kernel 7.1, see Temperatures
@@ -350,7 +366,7 @@ udevadm trigger -s devfreq -c add   # applies the GPU governor now; no-op on ker
 ps5-linux publishes each kernel as a `linux-ps5` deb on the
 [ps5-linux-patches releases](https://github.com/ps5-linux/ps5-linux-patches/releases), so a new
 kernel doesn't need a new image. [`ps5-kernel`](bin/ps5-kernel) installs one pinned
-release, currently **7.3.3** (`kernel-7.3.3-768f934`; the script checks the deb's SHA-256), in
+release, currently **7.3.3** (`kernel-7.3.3-da36fbe`; the script checks the deb's SHA-256), in
 place of the running one. ps5-linux also rebuilds a version with new patches; `ps5-kernel` records
 which build it installed, so a newer build of the running version installs in place:
 
@@ -399,7 +415,7 @@ What 7.3.3 changed, tested on 2026-11-15 with an earlier Qwen3.8-27B setup:
 
 ---
 
-## Setup
+## Part 1: Setup
 
 Nothing lives under `/root`: the repo and its scripts under `/opt/ps5-llama`, models and the
 llama.cpp build under `/var/lib/ps5-llama`, logs under `/var/log/ps5-llama`. The services run as
