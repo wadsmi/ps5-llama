@@ -258,7 +258,6 @@ cd /opt/ps5-linux-tools && make && ./install.sh   # installs and enables ps5fan 
 Set up SSH and work from your PC from here on.
 `openssh-server` is installed per default, if not run
 
-
 ```sh
 apt install openssh-server
 ```
@@ -647,6 +646,10 @@ docs/screenshots/             the dashboard images in this README
   **[unsloth](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF)** for its GGUF quants, and
   **[ISTA-DASLab](https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF)** for the GSQ-RCO
   IQ3_S.
+
+## Disclaimer
+
+Sony and PlayStation are registered trademarks of Sony Interactive Entertainment Inc. This project is an independent, fan-made creation and is not affiliated with, endorsed by, sponsored by, or approved by Sony or PlayStation in any way. All trademarks and brand names belong to their respective owners.
 
 ## Warranty
 
